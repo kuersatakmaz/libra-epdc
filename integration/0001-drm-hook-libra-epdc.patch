@@ -1,0 +1,65 @@
+drm: hook the libra-epdc driver into the kernel tree
+
+Copy this repository's drm/ directory to drivers/gpu/drm/libra-epdc/ and its device tree binding
+(bindings/display/imx/fsl,imx6sll-epdc.yaml) to Documentation/devicetree/bindings/display/imx/,
+then apply this patch (against Linux 7.2.9): it makes Kconfig and Makefile know the directory,
+documents the two boot parameters the driver takes from the vendor boot loader (waveform_p=,
+waveform_sz=) and adds the MAINTAINERS entry.
+
+--- a/drivers/gpu/drm/Kconfig	2026-10-16 07:07:55.934537622 +0000
++++ b/drivers/gpu/drm/Kconfig	2026-10-16 07:08:01.603719373 +0000
+@@ -350,6 +350,7 @@
+ source "drivers/gpu/drm/tidss/Kconfig"
+ source "drivers/gpu/drm/tilcdc/Kconfig"
+ source "drivers/gpu/drm/tiny/Kconfig"
++source "drivers/gpu/drm/libra-epdc/Kconfig"
+ source "drivers/gpu/drm/tve200/Kconfig"
+ source "drivers/gpu/drm/tyr/Kconfig"
+ source "drivers/gpu/drm/udl/Kconfig"
+--- a/drivers/gpu/drm/Makefile	2026-10-16 07:07:55.937526781 +0000
++++ b/drivers/gpu/drm/Makefile	2026-10-16 07:08:01.607914854 +0000
+@@ -217,6 +217,7 @@
+ obj-y			+= mxsfb/
+ obj-y			+= sysfb/
+ obj-y			+= tiny/
++obj-$(CONFIG_DRM_LIBRA_EPDC)	+= libra-epdc/
+ obj-$(CONFIG_DRM_PL111) += pl111/
+ obj-$(CONFIG_DRM_TVE200) += tve200/
+ obj-$(CONFIG_DRM_ADP) += adp/
+--- a/Documentation/admin-guide/kernel-parameters.txt	2026-10-16 18:57:48.982713331 +0000
++++ b/Documentation/admin-guide/kernel-parameters.txt	2026-10-16 18:57:58.945412678 +0000
+@@ -8408,6 +8408,18 @@
+ 			disables both lockup detectors. Default is 10
+ 			seconds.
+ 
++	waveform_p=	[DRM,ARM] Physical address of the e-ink panel's
++			waveform that the boot loader left above mem= (the
++			Kobo Libra 2's U-Boot reads it from the eMMC). With
++			waveform_sz=, the libra-epdc driver takes the
++			waveform from there; without them it loads the
++			panel's firmware file.
++			Format: <address>
++
++	waveform_sz=	[DRM,ARM] Size in bytes of the waveform at
++			waveform_p=.
++			Format: <size>
++
+ 	workqueue.unbound_cpus=
+ 			[KNL,SMP] Specify to constrain one or some CPUs
+ 			to use in unbound workqueues.
+--- a/MAINTAINERS	2026-10-16 18:57:48.977303123 +0000
++++ b/MAINTAINERS	2026-10-16 18:57:58.941489236 +0000
+@@ -8055,6 +8055,13 @@
+ F:	include/linux/sysfb.h
+ F:	include/video/nomodeset.h
+ 
++DRM DRIVER FOR FREESCALE i.MX6SLL EPDC (LIBRA-EPDC)
++M:	Kuersat Akmaz <33759867+kuersatakmaz@users.noreply.github.com>
++L:	dri-devel@lists.freedesktop.org
++S:	Maintained
++F:	Documentation/devicetree/bindings/display/imx/fsl,imx6sll-epdc.yaml
++F:	drivers/gpu/drm/libra-epdc/
++
+ DRM DRIVER FOR GENERIC EDP PANELS
+ R:	Douglas Anderson <dianders@chromium.org>
+ F:	Documentation/devicetree/bindings/display/panel/panel-edp.yaml

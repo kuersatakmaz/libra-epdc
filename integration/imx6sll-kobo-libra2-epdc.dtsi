@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2026 Kuersat Akmaz
+ *
+ * The EPDC node of the Kobo Libra 2 for this driver, by its binding
+ * (bindings/display/imx/fsl,imx6sll-epdc.yaml): an overlay on the &epdc node of imx6sll.dtsi.
+ * The board file provides the labels it refers to: the panel supplies of the e-ink PMIC
+ * (v3p3_reg, vposneg_reg, vcom_reg - vcom with the panel's calibrated voltage), the pin groups
+ * pinctrl_epdc0 and pinctrl_epdc_xon, and a thermal zone "epd-thermal" on the PMIC's sensor.
+ */
+
+&epdc {
+	/* only the i.MX6SLL's EPDC: the driver is not checked on another */
+	compatible = "fsl,imx6sll-epdc";
+	clock-names = "axi", "pix";
+	pinctrl-names = "default";
+	pinctrl-0 = <&pinctrl_epdc0>, <&pinctrl_epdc_xon>;
+	/*
+	 * 16-bit data bus to the source drivers, 8 pixels per SDCLK: HWCONFIG DisplayBusWidth 1, as
+	 * the vendor driver reads it. The 8-bit default gives stripes.
+	 */
+	fsl,sddo-width = <16>;
+	/* panel gate driver: high while powered, low 2.75 s after power-off (vendor: gpio_xon) */
+	xon-gpios = <&gpio2 11 GPIO_ACTIVE_HIGH>;
+	/*
+	 * Pixel clock 120 MHz as the vendor kernel sets it for this panel
+	 * (imx6sll_epdc_pre_sel(480000000)): PLL3_PFD2 at 480 MHz, divided by 4
+	 */
+	assigned-clocks = <&clks IMX6SLL_CLK_EPDC_PRE_SEL>, <&clks IMX6SLL_CLK_PLL3_PFD2>;
+	assigned-clock-parents = <&clks IMX6SLL_CLK_PLL3_PFD2>, <0>;
+	assigned-clock-rates = <0>, <480000000>;
+	fsl,epd-thermal-zone = "epd-thermal";
+	v3p3-supply = <&v3p3_reg>;
+	display-supply = <&vposneg_reg>;
+	vcom-supply = <&vcom_reg>;
+	status = "okay";
+
+	panel {
+		compatible = "eink,ed070kh3";
+		/*
+		 * How the panel sits in the device (the DRM driver reports it): its native 1680 x 1264
+		 * picture turned 90 degrees counter-clockwise is the upright one (DRM panel orientation
+		 * "Right Side Up"); 7 inch at 300 dpi
+		 */
+		rotation = <90>;
+		width-mm = <142>;
+		height-mm = <107>;
+	};
+};

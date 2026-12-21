@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0
+config DRM_LIBRA_EPDC
+	bool "DRM support for the i.MX6SLL e-ink display controller (EPDC)"
+	depends on DRM=y && OF && MMU
+	depends on SOC_IMX6SLL || COMPILE_TEST
+	select DRM_CLIENT_SELECTION
+	select DRM_KMS_HELPER
+	select DRM_GEM_SHMEM_HELPER
+	select DRM_PANEL		# of_drm_get_panel_orientation(): how the panel is mounted
+	help
+	  Choose this option for the Electrophoretic Display Controller of the
+	  i.MX6SLL (Kobo Libra 2) as a DRM/KMS device. It plays the e-ink
+	  panel's waveform from its firmware file or from the boot loader's
+	  copy, and decides itself which updates show an image: programs say
+	  what an area shows (the plane property EPD_CONTENT), not how to drive
+	  the panel.
+
+	  Built in only: the vendor boot loader hands its copy of the panel's
+	  waveform over on the kernel command line (waveform_p=, waveform_sz=),
+	  which a module does not see.
+
+config DRM_LIBRA_EPDC_KUNIT_TEST
+	tristate "KUnit tests for libra-epdc" if !KUNIT_ALL_TESTS
+	depends on DRM_LIBRA_EPDC && KUNIT
+	select DRM_KUNIT_TEST_HELPERS
+	default KUNIT_ALL_TESTS
+	help
+	  This builds the unit tests of the libra-epdc driver's parts: the
+	  waveform file, the working buffer, the update queue, the composition
+	  of the planes, the update policy, the engine and the KMS objects.
+
+	  For more information on KUnit and unit tests in general, please refer
+	  to the KUnit documentation in Documentation/dev-tools/kunit/.
+
+	  If unsure, say N.

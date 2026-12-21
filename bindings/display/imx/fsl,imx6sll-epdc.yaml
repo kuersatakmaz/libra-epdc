@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/display/imx/fsl,imx6sll-epdc.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Freescale i.MX6SLL Electrophoretic Display Controller (EPDC)
+
+maintainers:
+  - Kuersat Akmaz <33759867+kuersatakmaz@users.noreply.github.com>
+
+description: |
+  The EPDC drives an electrophoretic (e-ink) panel: it reads a working buffer of
+  per-pixel states from memory, plays the panel's waveform (lookup tables in
+  memory, loaded from the panel's waveform file) and clocks the result into the
+  panel's source and gate drivers. The panel is described by a child node.
+
+  The panel's supplies come up in a fixed order: v3p3, the gate driver's XON
+  line, then display (VPOS/VNEG) and vcom.
+
+properties:
+  compatible:
+    const: fsl,imx6sll-epdc
+
+  reg:
+    maxItems: 1
+
+  interrupts:
+    maxItems: 1
+
+  clocks:
+    items:
+      - description: AXI bus clock
+      - description: pixel clock
+
+  clock-names:
+    items:
+      - const: axi
+      - const: pix
+
+  v3p3-supply:
+    description: 3.3 V logic supply of the panel
+
+  display-supply:
+    description: the panel's source and gate driver voltages (VPOS, VNEG, VGH, VGL)
+
+  vcom-supply:
+    description: the panel's common electrode voltage
+
+  xon-gpios:
+    maxItems: 1
+    description:
+      The gate driver's XON line: high while the panel is powered, low once
+      its gate voltages have discharged after power-off.
+
+  fsl,sddo-width:
+    description: Width of the data bus to the panel's source drivers.
+    $ref: /schemas/types.yaml#/definitions/uint32
+    enum: [8, 16]
+    default: 8
+
+  fsl,epd-thermal-zone:
+    description:
+      Name of the thermal zone that reports the panel's temperature, from which
+      the waveform's temperature range is chosen.
+    $ref: /schemas/types.yaml#/definitions/string
+
+  panel:
+    type: object
+    $ref: /schemas/display/panel/panel-common.yaml#
+    description: The e-ink panel driven by the EPDC.
+
+    properties:
+      compatible:
+        const: eink,ed070kh3
+
+      width-mm: true
+      height-mm: true
+      rotation: true
+
+    required:
+      - compatible
+
+    additionalProperties: false
+
+required:
+  - compatible
+  - reg
+  - interrupts
+  - clocks
+  - clock-names
+  - v3p3-supply
+  - display-supply
+  - vcom-supply
+  - panel
+
+additionalProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/clock/imx6sll-clock.h>
+    #include <dt-bindings/gpio/gpio.h>
+    #include <dt-bindings/interrupt-controller/arm-gic.h>
+
+    epdc@20f4000 {
+        compatible = "fsl,imx6sll-epdc";
+        reg = <0x020f4000 0x4000>;
+        interrupts = <GIC_SPI 97 IRQ_TYPE_LEVEL_HIGH>;
+        clocks = <&clks IMX6SLL_CLK_EPDC_AXI>, <&clks IMX6SLL_CLK_EPDC_PIX>;
+        clock-names = "axi", "pix";
+        v3p3-supply = <&v3p3_reg>;
+        display-supply = <&vposneg_reg>;
+        vcom-supply = <&vcom_reg>;
+        xon-gpios = <&gpio2 11 GPIO_ACTIVE_HIGH>;
+        fsl,sddo-width = <16>;
+        fsl,epd-thermal-zone = "epd-thermal";
+
+        panel {
+            compatible = "eink,ed070kh3";
+            width-mm = <142>;
+            height-mm = <107>;
+            rotation = <90>;
+        };
+    };

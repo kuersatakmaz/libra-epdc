@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-2.0
+# The driver's checks on every push and pull request: the KUnit tests of the DRM driver on 32-bit
+# ARM (QEMU) and the kernel's rules for a contribution
+# (checkpatch --strict). No device data: the waveform tests run with made-up files only.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  KVER: 7.2.9
+
+jobs:
+  kernel:
+    name: KUnit (ARM) and checkpatch
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq gcc-arm-linux-gnueabihf qemu-system-arm flex bison bc
+      - name: Linux ${{ env.KVER }} (cached)
+        id: linux
+        uses: actions/cache@v4
+        with:
+          path: linux-${{ env.KVER }}.tar.xz
+          key: linux-${{ env.KVER }}
+      - name: download Linux, checked against kernel.org's sha256sums
+        if: steps.linux.outputs.cache-hit != 'true'
+        run: |
+          base=https://cdn.kernel.org/pub/linux/kernel/v${KVER%%.*}.x
+          wget -q $base/linux-$KVER.tar.xz $base/sha256sums.asc
+          grep " linux-$KVER.tar.xz\$" sha256sums.asc | sha256sum -c -
+      - name: unpack
+        run: tar -xJf linux-$KVER.tar.xz
+      - name: KUnit
+        run: sh test/kunit.sh "$PWD/linux-$KVER"
+      - name: W=1 build check (ARM)
+        run: |
+          touch /tmp/libra-epdc-kunit/linux/drivers/gpu/drm/libra-epdc/*.c \
+                /tmp/libra-epdc-kunit/linux/drivers/gpu/drm/libra-epdc/tests/*.c
+          make -C /tmp/libra-epdc-kunit/linux O=/tmp/libra-epdc-kunit/build \
+               ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- W=1 \
+               drivers/gpu/drm/libra-epdc/ 2>&1 | tee /tmp/w1.log
+          ! grep -q 'drivers/gpu/drm/libra-epdc/.*warning:' /tmp/w1.log
+      - name: contract test build (ARM)
+        run: arm-linux-gnueabihf-gcc -Wall -Wextra -Werror -o /tmp/contract test/contract/contract.c
+      - name: the waveform parser on a made-up file
+        run: sh test/wave/test.sh
+      - name: checkpatch --strict
+        run: sh test/submission.sh "$PWD/linux-$KVER"
